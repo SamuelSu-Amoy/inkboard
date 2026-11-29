@@ -49,6 +49,7 @@ on:
           # 注意看驱动 IC，选错必白屏
           # ─────────────────────────────────────────────────────────────
           - epd_42_hink_ssd1683_c3_promini         # HINK SSD1683 · 黑白红 · 作者自用款
+          - epd_42_hink_ssd1683_bw_c3_promini      # HINK SSD1683 · 纯黑白（只当 BW 用）
           - epd_42_uc8176_bwr_c3_promini           # UC8176 · 黑白红 · 微雪 4.2 B V1 / GDEW042Z15
           - epd_42_wft0cz15_bwr_c3_promini         # WFT0420CZ15 · 黑白红
           - epd_42_ssd1680_bwr_c3_promini          # SSD1680 · 黑白红 · DKE DEPG0420RWS830F0
