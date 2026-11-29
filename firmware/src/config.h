@@ -247,7 +247,7 @@ extern bool useColorBuf;
 #endif
 
 // ── Refresh strategy ─────────────────────────────────────────
-static const int FULL_REFRESH_INTERVAL = 10;  // Full refresh every N updates to clear ghosting
+static const int FULL_REFRESH_INTERVAL = 3;   // Full refresh every N updates to clear ghosting (3 for BW SSD1683 to reduce ghosting)
 
 // ── Config defaults ─────────────────────────────────────────
 static const char *DEFAULT_SERVER  = "";  // Must be set via captive portal
