@@ -17,9 +17,11 @@
 
 static bool ssd1683_initialized = false;
 
+#if EPD_BPP >= 2 || defined(EPD_COLOR_PAGED)
 static uint8_t* epdColorPlaneBuffer() {
     return colorBuf + IMG_BUF_LEN;
 }
+#endif
 
 // ── Low-level SPI helpers ────────────────────────────────────
 
@@ -251,8 +253,14 @@ void epdDisplay(const uint8_t* image) {
 }
 
 void epdDisplay2bpp(const uint8_t* image2bpp) {
+#if EPD_BPP >= 2 || defined(EPD_COLOR_PAGED)
     decodeRaw2bppToTriColorPlanes(image2bpp, imgBuf, epdColorPlaneBuffer());
     ssd1683WriteFrame(imgBuf, epdColorPlaneBuffer());
+#else
+    // 1bpp mono build: colour path is never used by smartDisplay(); fall back to mono.
+    (void)image2bpp;
+    epdDisplay(imgBuf);
+#endif
 }
 
 void epdDisplayFast(const uint8_t* image) {
