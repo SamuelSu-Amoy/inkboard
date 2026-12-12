@@ -206,11 +206,32 @@ static void frameWritePlane1bpp(const uint8_t *image) {
 }
 
 void epdDisplay(const uint8_t *image) {
-    // Exactly the working MicroPython order: init -> DTM(0x10) -> PON -> DRF -> POF.
-    // One 2bpp plane only; no 0x13, no window command.
+    // Exactly the working MicroPython order: init -> DTM(0x10) -> PON -> DRF -> POF,
+    // with CS held LOW for the whole frame.
+    //
+    // The per-row CS toggling this used to do (frameWriteRow1bpp: begin/end transfer
+    // per line, 480 times) breaks DTM on this controller: each CS edge is treated as
+    // a command boundary, so the frame arrives corrupted and DRF has nothing to show
+    // (observed: BUSY already high before DRF, refresh done in 135 ms).
     controllerInit();
-    sendCommand(0x10);                         // DTM
-    frameWritePlane1bpp(image);
+    static const uint8_t T[16] = {
+        0x00, 0x01, 0x04, 0x05, 0x10, 0x11, 0x14, 0x15,
+        0x40, 0x41, 0x44, 0x45, 0x50, 0x51, 0x54, 0x55
+    };
+    digitalWrite(PIN_EPD_DC, LOW);
+    digitalWrite(PIN_EPD_CS, LOW);
+    SPI.beginTransaction(SPISettings(EPD_GXEPD2_SPI_HZ, MSBFIRST, SPI_MODE0));
+    SPI.transfer(0x10);                        // DTM
+    digitalWrite(PIN_EPD_DC, HIGH);
+    for (int r = 0; r < H; r++) {
+        const uint8_t *row = image + (size_t)r * (W / 8);
+        for (int i = 0; i < W / 8; i++) {
+            SPI.transfer(T[row[i] >> 4]);
+            SPI.transfer(T[row[i] & 0x0F]);
+        }
+    }
+    SPI.endTransaction();
+    digitalWrite(PIN_EPD_CS, HIGH);
     refreshAndSleep();
 }
 
