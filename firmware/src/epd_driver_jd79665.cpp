@@ -103,33 +103,33 @@ static void setFullWindow() {
                            0x00, 0x00, (uint8_t)((H - 1) >> 8), (uint8_t)((H - 1) & 0xFF), 0x01});
 }
 
+// Copied command-for-command from the MicroPython driver that is confirmed to light
+// this exact 5.83" quad-colour panel (JD79665AA/CA). Differences from the EPD-nRF5
+// port that came before -- and the reason the panel never refreshed:
+//   * BTST (0x06) must be 0D 12 30 20 19 3D 0C (7 bytes, 47 uH), not 0F 8B 93 A1.
+//     Wrong booster timing leaves the charge pump unable to reach the drive voltage,
+//     so DRF starts and then hangs with BUSY low forever.
+//   * PWS (0xE3) is 0x88, not 0x00.
+//   * No 0x41 TSE, no 0x62, and no window command (0x90/0x91) at all.
+//   * Power-on (0x04) happens AFTER the frame is clocked in, not here.
+//   * 0x12 and 0x02 DO take a 0x00 parameter.
 static void controllerInit() {
     startSpi();
     hardwareReset();
-    sendCommandData(0x4D, {0x78});
-    // B/W test result (2026-12-12): DRF still hung for 45 s with zero visual change,
-    // so the OTP waveform is not the problem -- the panel never gets usable high
-    // voltage on the iDevice board. Restored to the quad-colour PSR and moved the
-    // test to C3 + Sujie adapter, whose booster is the one that lit the 5.83" panel.
-    sendCommandData(0x00, {0x2F, 0x29});                    // PSR (B/W/Y/R)
-    sendCommandData(0x06, {0x0F, 0x8B, 0x93, 0xA1});        // BTST
-    sendCommandData(0x41, {0x00});                          // TSE
-    sendCommandData(0x50, {0x37});                          // CDI
-    sendCommandData(0x60, {0x02, 0x02});                    // TCON
-    sendCommandData(0x61, {(uint8_t)(W >> 8), (uint8_t)(W & 0xFF), (uint8_t)(H >> 8), (uint8_t)(H & 0xFF)});  // TRES
-    sendCommandData(0x62, {0x98, 0x98, 0x98, 0x75, 0xCA, 0xB2, 0x98, 0x7E});
+    sendCommandData(0x4D, {0x78});                          // vendor unlock key
+    sendCommandData(0x00, {0x2F, 0x29});                    // PSR: OTP waveform, 4-colour
+    sendCommandData(0x06, {0x0D, 0x12, 0x30, 0x20, 0x19, 0x3D, 0x0C}); // BTST (47 uH)
+    sendCommandData(0x50, {0x37});                          // CDI: VCOM/data, white border
+    sendCommandData(0x61, {(uint8_t)((W >> 8) & 0x03), (uint8_t)(W & 0xFC),
+                           (uint8_t)((H >> 8) & 0x03), (uint8_t)(H & 0xFF)});   // TRES
 #if defined(EPD_PANEL_75_JD79665)
     sendCommandData(0x65, {0x00, 0x00, 0x00, 0x00});        // GSST
 #else
-    sendCommandData(0x65, {0x00, 0x10, 0x00, 0x00});        // GSST (5.83", as EPD-nRF5)
+    sendCommandData(0x65, {0x00, 0x10, 0x00, 0x00});        // GSST (5.83")
 #endif
-    sendCommandData(0xE7, {0x1C});
-    sendCommandData(0xE3, {0x00});                          // PWS
-    sendCommandData(0xE9, {0x01});
+    sendCommandData(0xE3, {0x88});                          // PWS
+    sendCommandData(0xE9, {0x01});                          // vendor reserved
     sendCommandData(0x30, {0x08});                          // PLL
-    sendCommand(0x04);                                      // PON
-    waitBusy("PON", 5000);
-    delay(300);   // let the boost rails settle before the frame is clocked in
     s_asleep = false;
 }
 
@@ -137,20 +137,13 @@ static void controllerInit() {
 
 static void refreshAndSleep() {
     Serial.println("[EPD-JD79665] refresh");
-    setFullWindow();
-    // 0x12 / 0x02 take no parameter on this controller family (Seeed Driver_JD79686B
-    // and avanx/Moulin both send the bare opcode). The extra 0x00 that used to follow
-    // them made DRF return in ~100 ms without ever entering BUSY.
+    sendCommand(0x04);                                      // PON (after the frame is in)
+    waitBusy("PON", 5000);
     Serial.printf("[EPD-JD79665] DRF: BUSY before=%d\n", digitalRead(PIN_EPD_BUSY));
-    sendCommand(0x12);                                      // DRF
-    Serial.print("[EPD-JD79665] DRF samples:");
-    for (int i = 0; i < 20; i++) {
-        Serial.printf("%d", digitalRead(PIN_EPD_BUSY));
-        delay(50);
-    }
-    Serial.println();
+    sendCommandData(0x12, {0x00});                          // DRF (0x00 parameter required)
+    delay(10);
     waitBusy("DRF", 45000);
-    sendCommand(0x02);                                      // POF
+    sendCommandData(0x02, {0x00});                          // POF
     waitBusy("POF", 5000);
     delay(100);
     sendCommandData(0x07, {0xA5});                          // DSLP: only a reset wakes it again
@@ -213,13 +206,10 @@ static void frameWritePlane1bpp(const uint8_t *image) {
 }
 
 void epdDisplay(const uint8_t *image) {
-    // DRF compares DTM1 (0x10, previous frame) against DTM2 (0x13, new frame).
-    // Writing only 0x10 left DTM2 empty, so the controller saw "no change" and
-    // returned from 0x12 in ~100 ms (observed: BUSY before=0 -> idle immediately).
-    // Send the same 2bpp frame to both planes.
-    frameBegin();                              // init + full window + 0x10
-    frameWritePlane1bpp(image);
-    sendCommand(0x13);                         // DTM2
+    // Exactly the working MicroPython order: init -> DTM(0x10) -> PON -> DRF -> POF.
+    // One 2bpp plane only; no 0x13, no window command.
+    controllerInit();
+    sendCommand(0x10);                         // DTM
     frameWritePlane1bpp(image);
     refreshAndSleep();
 }
