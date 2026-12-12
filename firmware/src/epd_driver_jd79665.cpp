@@ -206,33 +206,39 @@ static void frameWritePlane1bpp(const uint8_t *image) {
 }
 
 void epdDisplay(const uint8_t *image) {
-    // Exactly the working MicroPython order: init -> DTM(0x10) -> PON -> DRF -> POF,
-    // with CS held LOW for the whole frame.
-    //
-    // The per-row CS toggling this used to do (frameWriteRow1bpp: begin/end transfer
-    // per line, 480 times) breaks DTM on this controller: each CS edge is treated as
-    // a command boundary, so the frame arrives corrupted and DRF has nothing to show
-    // (observed: BUSY already high before DRF, refresh done in 135 ms).
+    // DIAGNOSTIC BUILD: ignore the incoming image and fill the panel solid RED
+    // (2bpp 0xFF), printing BUSY after every stage. This isolates two questions:
+    //   1) does the 1bpp->2bpp conversion corrupt anything? (it is bypassed here)
+    //   2) at which command does the controller stop responding?
+    (void)image;
     controllerInit();
-    static const uint8_t T[16] = {
-        0x00, 0x01, 0x04, 0x05, 0x10, 0x11, 0x14, 0x15,
-        0x40, 0x41, 0x44, 0x45, 0x50, 0x51, 0x54, 0x55
-    };
+    Serial.printf("[JD65] after init      BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
+
     digitalWrite(PIN_EPD_DC, LOW);
     digitalWrite(PIN_EPD_CS, LOW);
     SPI.beginTransaction(SPISettings(EPD_GXEPD2_SPI_HZ, MSBFIRST, SPI_MODE0));
-    SPI.transfer(0x10);                        // DTM
+    SPI.transfer(0x10);                              // DTM
     digitalWrite(PIN_EPD_DC, HIGH);
-    for (int r = 0; r < H; r++) {
-        const uint8_t *row = image + (size_t)r * (W / 8);
-        for (int i = 0; i < W / 8; i++) {
-            SPI.transfer(T[row[i] >> 4]);
-            SPI.transfer(T[row[i] & 0x0F]);
-        }
-    }
+    const long n = (long)W * H / 4;                  // 77760 bytes of 2bpp
+    for (long i = 0; i < n; i++) SPI.transfer(0xFF); // solid RED
     SPI.endTransaction();
     digitalWrite(PIN_EPD_CS, HIGH);
-    refreshAndSleep();
+    Serial.printf("[JD65] after DTM        BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
+
+    sendCommand(0x04);                               // PON
+    delay(200);
+    Serial.printf("[JD65] after PON +200ms BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
+    waitBusy("PON", 8000);
+
+    sendCommandData(0x12, {0x00});                   // DRF
+    delay(100);
+    Serial.printf("[JD65] after DRF +100ms BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
+    waitBusy("DRF", 45000);
+
+    sendCommandData(0x02, {0x00});                   // POF
+    waitBusy("POF", 5000);
+    sendCommandData(0x07, {0xA5});                   // DSLP
+    s_asleep = true;
 }
 
 void epdDisplayFast(const uint8_t *image) {
