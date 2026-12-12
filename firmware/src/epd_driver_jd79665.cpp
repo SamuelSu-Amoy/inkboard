@@ -120,6 +120,7 @@ static void controllerInit() {
     sendCommandData(0x30, {0x08});                          // PLL
     sendCommand(0x04);                                      // PON
     waitBusy("PON", 5000);
+    delay(300);   // let the boost rails settle before the frame is clocked in
     s_asleep = false;
 }
 
@@ -128,9 +129,13 @@ static void controllerInit() {
 static void refreshAndSleep() {
     Serial.println("[EPD-JD79665] refresh");
     setFullWindow();
-    sendCommandData(0x12, {0x00});                          // DRF
+    // 0x12 / 0x02 take no parameter on this controller family (Seeed Driver_JD79686B
+    // and avanx/Moulin both send the bare opcode). The extra 0x00 that used to follow
+    // them made DRF return in ~100 ms without ever entering BUSY.
+    Serial.printf("[EPD-JD79665] DRF: BUSY before=%d\n", digitalRead(PIN_EPD_BUSY));
+    sendCommand(0x12);                                      // DRF
     waitBusy("DRF", 60000);
-    sendCommandData(0x02, {0x00});                          // POF
+    sendCommand(0x02);                                      // POF
     waitBusy("POF", 5000);
     delay(100);
     sendCommandData(0x07, {0xA5});                          // DSLP: only a reset wakes it again
