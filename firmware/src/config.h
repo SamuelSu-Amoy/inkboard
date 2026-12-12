@@ -79,6 +79,26 @@
 #define PIN_LED        -1
 #define PIN_RGB_LED    48
 #define PIN_AI_CHAT_SW -1
+
+// iDevice (ESP32-S3-WROOM-1 N16R8, single Type-C, 24-pin FPC socket).
+// Pins come from the vendor MicroPython firmware (open/idisplay/web/web.py):
+//   ESP32_GENERIC_S3 -> EPD213R(12, 11, 10, 13, 14, 15)
+// i.e. SCK=12, MOSI=11, CS=10, DC=13, RST=14, BUSY=15.
+// DC=GPIO13 collides with the S3 FSPI default MISO, so SPI needs a spare dummy
+// MISO (GPIO21) or begin() will claim GPIO13 and break the DC line.
+#elif defined(BOARD_PROFILE_IDEVICE_S3)
+#define PIN_EPD_MOSI   11
+#define PIN_EPD_SCK    12
+#define PIN_EPD_CS     10
+#define PIN_EPD_DC     13
+#define PIN_EPD_RST    14
+#define PIN_EPD_BUSY   15
+#define PIN_EPD_MISO   21
+#define PIN_BAT_ADC    4
+#define PIN_CFG_BTN    0
+#define PIN_LED        -1
+#define PIN_RGB_LED    48
+#define PIN_AI_CHAT_SW -1
 #else
 #error "Unsupported board profile"
 #endif
