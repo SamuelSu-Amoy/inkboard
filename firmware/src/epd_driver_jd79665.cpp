@@ -86,6 +86,10 @@ static void startSpi() {
     SPI.begin(PIN_EPD_SCK, (PIN_LED == 3) ? 5 : 3, PIN_EPD_MOSI, PIN_EPD_CS);
 #elif defined(BOARD_PROFILE_YD_ESP32_S3_N16R8)
     SPI.begin(PIN_EPD_SCK, 13, PIN_EPD_MOSI, PIN_EPD_CS);
+#elif defined(BOARD_PROFILE_IDEVICE_S3)
+    // DC is GPIO13, which is also the S3 FSPI default MISO -- pass the spare
+    // GPIO21 as dummy MISO so begin() does not take the DC line away.
+    SPI.begin(PIN_EPD_SCK, PIN_EPD_MISO, PIN_EPD_MOSI, PIN_EPD_CS);
 #else
     SPI.begin(PIN_EPD_SCK, -1, PIN_EPD_MOSI, PIN_EPD_CS);
 #endif
