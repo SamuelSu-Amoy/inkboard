@@ -94,42 +94,32 @@ static void startSpi() {
 
 // Partial window 0x83 over the whole panel (x/y start and end, inclusive; mode 1).
 static void setFullWindow() {
-    // Seeed Driver_JD79686B::setAddrWindow() and avanx jd79686.c both program the
-    // window with 0x91 (partial in) followed by 0x90 + 9 bytes ending in 0x01.
-    // The 0x83 opcode used before does not exist on this controller: the window
-    // stayed at zero size, so 0x12 completed in ~50 ms without touching the panel.
-    sendCommand(0x91);
-    sendCommandData(0x90, {0x00, 0x00, (uint8_t)((W - 1) >> 8), (uint8_t)((W - 1) & 0xFF),
+    sendCommandData(0x83, {0x00, 0x00, (uint8_t)((W - 1) >> 8), (uint8_t)((W - 1) & 0xFF),
                            0x00, 0x00, (uint8_t)((H - 1) >> 8), (uint8_t)((H - 1) & 0xFF), 0x01});
 }
 
-// Copied command-for-command from the MicroPython driver that is confirmed to light
-// this exact 5.83" quad-colour panel (JD79665AA/CA). Differences from the EPD-nRF5
-// port that came before -- and the reason the panel never refreshed:
-//   * BTST (0x06) must be 0D 12 30 20 19 3D 0C (7 bytes, 47 uH), not 0F 8B 93 A1.
-//     Wrong booster timing leaves the charge pump unable to reach the drive voltage,
-//     so DRF starts and then hangs with BUSY low forever.
-//   * PWS (0xE3) is 0x88, not 0x00.
-//   * No 0x41 TSE, no 0x62, and no window command (0x90/0x91) at all.
-//   * Power-on (0x04) happens AFTER the frame is clocked in, not here.
-//   * 0x12 and 0x02 DO take a 0x00 parameter.
 static void controllerInit() {
     startSpi();
     hardwareReset();
-    sendCommandData(0x4D, {0x78});                          // vendor unlock key
-    sendCommandData(0x00, {0x2F, 0x29});                    // PSR: OTP waveform, 4-colour
-    sendCommandData(0x06, {0x0D, 0x12, 0x30, 0x20, 0x19, 0x3D, 0x0C}); // BTST (47 uH)
-    sendCommandData(0x50, {0x37});                          // CDI: VCOM/data, white border
-    sendCommandData(0x61, {(uint8_t)((W >> 8) & 0x03), (uint8_t)(W & 0xFC),
-                           (uint8_t)((H >> 8) & 0x03), (uint8_t)(H & 0xFF)});   // TRES
+    sendCommandData(0x4D, {0x78});
+    sendCommandData(0x00, {0x2F, 0x29});                    // PSR
+    sendCommandData(0x06, {0x0F, 0x8B, 0x93, 0xA1});        // BTST
+    sendCommandData(0x41, {0x00});                          // TSE
+    sendCommandData(0x50, {0x37});                          // CDI
+    sendCommandData(0x60, {0x02, 0x02});                    // TCON
+    sendCommandData(0x61, {(uint8_t)(W >> 8), (uint8_t)(W & 0xFF), (uint8_t)(H >> 8), (uint8_t)(H & 0xFF)});  // TRES
+    sendCommandData(0x62, {0x98, 0x98, 0x98, 0x75, 0xCA, 0xB2, 0x98, 0x7E});
 #if defined(EPD_PANEL_75_JD79665)
     sendCommandData(0x65, {0x00, 0x00, 0x00, 0x00});        // GSST
 #else
-    sendCommandData(0x65, {0x00, 0x10, 0x00, 0x00});        // GSST (5.83")
+    sendCommandData(0x65, {0x00, 0x10, 0x00, 0x00});        // GSST (5.83", as EPD-nRF5)
 #endif
-    sendCommandData(0xE3, {0x88});                          // PWS
-    sendCommandData(0xE9, {0x01});                          // vendor reserved
+    sendCommandData(0xE7, {0x1C});
+    sendCommandData(0xE3, {0x00});                          // PWS
+    sendCommandData(0xE9, {0x01});
     sendCommandData(0x30, {0x08});                          // PLL
+    sendCommand(0x04);                                      // PON
+    waitBusy("PON", 5000);
     s_asleep = false;
 }
 
@@ -137,12 +127,9 @@ static void controllerInit() {
 
 static void refreshAndSleep() {
     Serial.println("[EPD-JD79665] refresh");
-    sendCommand(0x04);                                      // PON (after the frame is in)
-    waitBusy("PON", 5000);
-    Serial.printf("[EPD-JD79665] DRF: BUSY before=%d\n", digitalRead(PIN_EPD_BUSY));
-    sendCommandData(0x12, {0x00});                          // DRF (0x00 parameter required)
-    delay(10);
-    waitBusy("DRF", 45000);
+    setFullWindow();
+    sendCommandData(0x12, {0x00});                          // DRF
+    waitBusy("DRF", 60000);
     sendCommandData(0x02, {0x00});                          // POF
     waitBusy("POF", 5000);
     delay(100);
@@ -201,44 +188,10 @@ void epdInitFast() {
     epdInit();
 }
 
-static void frameWritePlane1bpp(const uint8_t *image) {
-    for (int r = 0; r < H; r++) frameWriteRow1bpp(image + (size_t)r * (W / 8));
-}
-
 void epdDisplay(const uint8_t *image) {
-    // DIAGNOSTIC BUILD: ignore the incoming image and fill the panel solid RED
-    // (2bpp 0xFF), printing BUSY after every stage. This isolates two questions:
-    //   1) does the 1bpp->2bpp conversion corrupt anything? (it is bypassed here)
-    //   2) at which command does the controller stop responding?
-    (void)image;
-    controllerInit();
-    Serial.printf("[JD65] after init      BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
-
-    digitalWrite(PIN_EPD_DC, LOW);
-    digitalWrite(PIN_EPD_CS, LOW);
-    SPI.beginTransaction(SPISettings(EPD_GXEPD2_SPI_HZ, MSBFIRST, SPI_MODE0));
-    SPI.transfer(0x10);                              // DTM
-    digitalWrite(PIN_EPD_DC, HIGH);
-    const long n = (long)W * H / 4;                  // 77760 bytes of 2bpp
-    for (long i = 0; i < n; i++) SPI.transfer(0xFF); // solid RED
-    SPI.endTransaction();
-    digitalWrite(PIN_EPD_CS, HIGH);
-    Serial.printf("[JD65] after DTM        BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
-
-    sendCommand(0x04);                               // PON
-    delay(200);
-    Serial.printf("[JD65] after PON +200ms BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
-    waitBusy("PON", 8000);
-
-    sendCommandData(0x12, {0x00});                   // DRF
-    delay(100);
-    Serial.printf("[JD65] after DRF +100ms BUSY=%d\n", digitalRead(PIN_EPD_BUSY));
-    waitBusy("DRF", 45000);
-
-    sendCommandData(0x02, {0x00});                   // POF
-    waitBusy("POF", 5000);
-    sendCommandData(0x07, {0xA5});                   // DSLP
-    s_asleep = true;
+    frameBegin();
+    for (int r = 0; r < H; r++) frameWriteRow1bpp(image + r * (W / 8));
+    refreshAndSleep();
 }
 
 void epdDisplayFast(const uint8_t *image) {

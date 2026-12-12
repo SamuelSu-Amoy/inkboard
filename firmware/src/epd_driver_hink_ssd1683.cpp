@@ -17,11 +17,9 @@
 
 static bool ssd1683_initialized = false;
 
-#if EPD_BPP >= 2 || defined(EPD_COLOR_PAGED)
 static uint8_t* epdColorPlaneBuffer() {
     return colorBuf + IMG_BUF_LEN;
 }
-#endif
 
 // ── Low-level SPI helpers ────────────────────────────────────
 
@@ -143,11 +141,6 @@ static void ssd1683InitController() {
 #elif defined(BOARD_PROFILE_YD_ESP32_S3_N16R8)
     // the same caution on the S3: GPIO13 (its default FSPI MISO), not connected
     SPI.begin(PIN_EPD_SCK, 13, PIN_EPD_MOSI, PIN_EPD_CS);
-#elif defined(BOARD_PROFILE_IDEVICE_S3)
-    // iDevice S3 board: GPIO13 is the EPD DC line, so it MUST NOT be used as
-    // dummy MISO (SPI would take it over as an input and DC stops working).
-    // GPIO21 is unused on this board and only serves as a no-connect input.
-    SPI.begin(PIN_EPD_SCK, 21, PIN_EPD_MOSI, PIN_EPD_CS);
 #else
     SPI.begin(PIN_EPD_SCK, -1, PIN_EPD_MOSI, PIN_EPD_CS);
 #endif
@@ -253,14 +246,8 @@ void epdDisplay(const uint8_t* image) {
 }
 
 void epdDisplay2bpp(const uint8_t* image2bpp) {
-#if EPD_BPP >= 2 || defined(EPD_COLOR_PAGED)
     decodeRaw2bppToTriColorPlanes(image2bpp, imgBuf, epdColorPlaneBuffer());
     ssd1683WriteFrame(imgBuf, epdColorPlaneBuffer());
-#else
-    // 1bpp mono build: colour path is never used by smartDisplay(); fall back to mono.
-    (void)image2bpp;
-    epdDisplay(imgBuf);
-#endif
 }
 
 void epdDisplayFast(const uint8_t* image) {

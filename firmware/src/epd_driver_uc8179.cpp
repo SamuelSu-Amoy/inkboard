@@ -62,19 +62,12 @@ static void epdSendData(uint8_t data) {
 
 static void epdWaitBusy(unsigned long timeout_ms = 30000) {
     const unsigned long t0 = millis();
-    const int first = digitalRead(PIN_EPD_BUSY);
-    // UC8179 on this panel: BUSY LOW = busy (the configuration that was verified
-    // working on 2026-11-23). Do NOT use INPUT_PULLUP on the BUSY line here.
     while (digitalRead(PIN_EPD_BUSY) == LOW) {
         delay(10);
         if (millis() - t0 > timeout_ms) {
-            Serial.printf("[EPD-UC8179] busy timeout after %lums (first=%d now=%d)\n",
-                          millis() - t0, first, digitalRead(PIN_EPD_BUSY));
+            Serial.println("[EPD-UC8179] busy timeout");
             return;
         }
-    }
-    if (millis() - t0 > 500) {
-        Serial.printf("[EPD-UC8179] busy released after %lums (first=%d)\n", millis() - t0, first);
     }
 }
 
@@ -123,10 +116,7 @@ static void uc8179WriteWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
 static void uc8179InitController() {
     if (uc8179_initialized) return;
 
-    // NOTE: ESP32 Arduino SPIClass has only begin(sck, miso, mosi, ss).
-    // There is NO 3-argument overload -- begin(sck, mosi, cs) would silently
-    // become (sck, miso=mosi, mosi=cs, ss=-1) and shift every signal by one pin.
-    SPI.begin(PIN_EPD_SCK, PIN_EPD_MISO, PIN_EPD_MOSI, PIN_EPD_CS);
+    SPI.begin(PIN_EPD_SCK, -1, PIN_EPD_MOSI, PIN_EPD_CS);
 
     epdReset();
 
@@ -270,9 +260,6 @@ void gpioInit() {
     digitalWrite(PIN_EPD_RST, HIGH);
     digitalWrite(PIN_EPD_CS, HIGH);
     digitalWrite(PIN_EPD_SCK, LOW);
-    Serial.printf("[EPD-UC8179] pins SCK=%d MOSI=%d CS=%d DC=%d RST=%d BUSY=%d  BUSY level=%d\n",
-                  PIN_EPD_SCK, PIN_EPD_MOSI, PIN_EPD_CS, PIN_EPD_DC, PIN_EPD_RST, PIN_EPD_BUSY,
-                  digitalRead(PIN_EPD_BUSY));
 }
 
 // ── Public EPD interface ─────────────────────────────────────────────

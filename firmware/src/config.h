@@ -67,16 +67,13 @@
 #endif
 #define PIN_LED        5
 #define PIN_AI_CHAT_SW -1
-#elif defined(BOARD_PROFILE_IDEVICE_S3)
+#elif defined(BOARD_PROFILE_YD_ESP32_S3_N16R8)
 #define PIN_EPD_MOSI   11
 #define PIN_EPD_SCK    12
 #define PIN_EPD_CS     10
-#define PIN_EPD_DC     13
-#define PIN_EPD_RST    14
-#define PIN_EPD_BUSY   15
-// DC=GPIO13 is also the ESP32-S3 FSPI default MISO: SPI.begin(sck,-1,...) would
-// grab GPIO13 and break the DC line. Pin a harmless spare as dummy MISO.
-#define PIN_EPD_MISO   21
+#define PIN_EPD_DC     9
+#define PIN_EPD_RST    8
+#define PIN_EPD_BUSY   7
 #define PIN_BAT_ADC    4
 #define PIN_CFG_BTN    0
 #define PIN_LED        -1
@@ -84,10 +81,6 @@
 #define PIN_AI_CHAT_SW -1
 #else
 #error "Unsupported board profile"
-#endif
-
-#ifndef PIN_EPD_MISO
-#define PIN_EPD_MISO -1
 #endif
 
 #ifndef PIN_RGB_LED
@@ -112,14 +105,11 @@
 
 static const int W = EPD_WIDTH;
 static const int H = EPD_HEIGHT;
-// Round up: widths that are not a multiple of 8 (e.g. the 2.13" 250x122 panel)
-// would otherwise lose their last 2 columns and, worse, use a stride that does
-// not match the (w+7)/8 stride GxEPD2 uses internally.
-static const int ROW_BYTES   = (W + 7) / 8;
+static const int ROW_BYTES   = W / 8;
 static const int ROW_STRIDE  = (ROW_BYTES + 3) & ~3;  // BMP row stride (4-byte aligned)
 static const int IMG_BUF_LEN = ROW_BYTES * H;
 /** Preprocessor image buffer size for #if (IMG_BUF_LEN is not a cpp constant). */
-#define INKSIGHT_IMG_BUF_BYTES_MACRO (((EPD_WIDTH + 7) / 8) * (EPD_HEIGHT))
+#define INKSIGHT_IMG_BUF_BYTES_MACRO ((EPD_WIDTH / 8) * (EPD_HEIGHT))
 
 #ifndef EPD_BPP
 #define EPD_BPP 1
@@ -247,7 +237,7 @@ extern bool useColorBuf;
 #endif
 
 // ── Refresh strategy ─────────────────────────────────────────
-static const int FULL_REFRESH_INTERVAL = 3;   // Full refresh every N updates to clear ghosting (3 for BW SSD1683 to reduce ghosting)
+static const int FULL_REFRESH_INTERVAL = 10;  // Full refresh every N updates to clear ghosting
 
 // ── Config defaults ─────────────────────────────────────────
 static const char *DEFAULT_SERVER  = "";  // Must be set via captive portal
