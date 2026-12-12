@@ -94,7 +94,12 @@ static void startSpi() {
 
 // Partial window 0x83 over the whole panel (x/y start and end, inclusive; mode 1).
 static void setFullWindow() {
-    sendCommandData(0x83, {0x00, 0x00, (uint8_t)((W - 1) >> 8), (uint8_t)((W - 1) & 0xFF),
+    // Seeed Driver_JD79686B::setAddrWindow() and avanx jd79686.c both program the
+    // window with 0x91 (partial in) followed by 0x90 + 9 bytes ending in 0x01.
+    // The 0x83 opcode used before does not exist on this controller: the window
+    // stayed at zero size, so 0x12 completed in ~50 ms without touching the panel.
+    sendCommand(0x91);
+    sendCommandData(0x90, {0x00, 0x00, (uint8_t)((W - 1) >> 8), (uint8_t)((W - 1) & 0xFF),
                            0x00, 0x00, (uint8_t)((H - 1) >> 8), (uint8_t)((H - 1) & 0xFF), 0x01});
 }
 
