@@ -134,6 +134,12 @@ static void refreshAndSleep() {
     // them made DRF return in ~100 ms without ever entering BUSY.
     Serial.printf("[EPD-JD79665] DRF: BUSY before=%d\n", digitalRead(PIN_EPD_BUSY));
     sendCommand(0x12);                                      // DRF
+    Serial.print("[EPD-JD79665] DRF samples:");
+    for (int i = 0; i < 20; i++) {
+        Serial.printf("%d", digitalRead(PIN_EPD_BUSY));
+        delay(50);
+    }
+    Serial.println();
     waitBusy("DRF", 60000);
     sendCommand(0x02);                                      // POF
     waitBusy("POF", 5000);
@@ -193,9 +199,19 @@ void epdInitFast() {
     epdInit();
 }
 
+static void frameWritePlane1bpp(const uint8_t *image) {
+    for (int r = 0; r < H; r++) frameWriteRow1bpp(image + (size_t)r * (W / 8));
+}
+
 void epdDisplay(const uint8_t *image) {
-    frameBegin();
-    for (int r = 0; r < H; r++) frameWriteRow1bpp(image + r * (W / 8));
+    // DRF compares DTM1 (0x10, previous frame) against DTM2 (0x13, new frame).
+    // Writing only 0x10 left DTM2 empty, so the controller saw "no change" and
+    // returned from 0x12 in ~100 ms (observed: BUSY before=0 -> idle immediately).
+    // Send the same 2bpp frame to both planes.
+    frameBegin();                              // init + full window + 0x10
+    frameWritePlane1bpp(image);
+    sendCommand(0x13);                         // DTM2
+    frameWritePlane1bpp(image);
     refreshAndSleep();
 }
 
