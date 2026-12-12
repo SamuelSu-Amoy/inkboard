@@ -107,7 +107,13 @@ static void controllerInit() {
     startSpi();
     hardwareReset();
     sendCommandData(0x4D, {0x78});
-    sendCommandData(0x00, {0x2F, 0x29});                    // PSR
+    // DIAGNOSTIC BUILD: PSR 0x2F (quad-colour) -> 0x0F (black/white).
+    // The quad-colour waveform is not in this panel's OTP, so DRF started and then
+    // never finished (BUSY held low for the full 60 s). Black/white uses the OTP
+    // waveform, so this tells us whether the booster works at all:
+    //   picture appears  -> high voltage fine, only the 4-colour LUT is missing
+    //   still nothing    -> booster/hardware problem, not firmware
+    sendCommandData(0x00, {0x0F, 0x29});                    // PSR (B/W)
     sendCommandData(0x06, {0x0F, 0x8B, 0x93, 0xA1});        // BTST
     sendCommandData(0x41, {0x00});                          // TSE
     sendCommandData(0x50, {0x37});                          // CDI
@@ -145,7 +151,7 @@ static void refreshAndSleep() {
         delay(50);
     }
     Serial.println();
-    waitBusy("DRF", 60000);
+    waitBusy("DRF", 45000);
     sendCommand(0x02);                                      // POF
     waitBusy("POF", 5000);
     delay(100);
