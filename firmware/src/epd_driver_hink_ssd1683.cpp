@@ -7,7 +7,7 @@
 #include "epd_driver.h"
 #include "config.h"
 
-#if defined(EPD_PANEL_42_HINK_SSD1683)
+#if defined(EPD_PANEL_42_HINK_SSD1683) || defined(EPD_PANEL_583_SSD1619)
 
 #include <SPI.h>
 
