@@ -140,7 +140,7 @@ static const int COLOR_BUF_LEN = (W * H) / 4;  // 2bpp: 4 pixels per byte
 // 5.83" UC8179: color builds use the BWR driver (epd_driver_uc8179.cpp);
 // mono builds (EPD_BPP=1) use the upstream GxEPD2 driver in epd_driver.cpp.
 #if (defined(EPD_PANEL_583_UC8179) && (EPD_BPP >= 2 || defined(EPD_COLOR_PAGED))) || defined(EPD_PANEL_75_GDEY075Z08) \
-    || defined(EPD_PANEL_42_UC8176_BWR)
+    || defined(EPD_PANEL_42_UC8176_BWR) || defined(EPD_PANEL_583_JD79686)
 #define EPD_CONTROLLER_UC8179
 #endif
 
@@ -171,7 +171,7 @@ static const int COLOR_BUF_LEN = (W * H) / 4;  // 2bpp: 4 pixels per byte
 
 // ── EPD color capability ─────────────────────────────────────
 // 2 = BW only, 3 = BWR (tri-color), 4 = BWRY (quad-color)
-#if (defined(EPD_CONTROLLER_UC8179) || defined(EPD_PANEL_42_HINK_SSD1683) || defined(EPD_PANEL_42_WFT) \
+#if (defined(EPD_CONTROLLER_UC8179) || defined(EPD_PANEL_583_JD79686) || defined(EPD_PANEL_42_HINK_SSD1683) || defined(EPD_PANEL_42_WFT) \
      || defined(EPD_PANEL_75_UC8159_BWR) || defined(EPD_PANEL_583_UC8159_BWR) \
      || defined(EPD_PANEL_75HD_SSD1677_BWR) || defined(EPD_PANEL_97_SSD_BWR) \
      || defined(EPD_PANEL_42_SSD1680_BWR)) && (EPD_BPP >= 2 || defined(EPD_COLOR_PAGED))
