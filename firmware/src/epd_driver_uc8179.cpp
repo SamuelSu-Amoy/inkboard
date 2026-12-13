@@ -84,12 +84,20 @@ static void epdReset() {
 
 static void uc8179PowerOn() {
     epdSendCommand(0x04);
+#if defined(EPD_PANEL_583_JD79686)
+    epdWaitBusy(15000);   // PON pulls BUSY low until the rails are up
+#else
     epdWaitBusy(500);
+#endif
 }
 
 static void uc8179PowerOff() {
     epdSendCommand(0x02);
+#if defined(EPD_PANEL_583_JD79686)
+    epdWaitBusy(15000);
+#else
     epdWaitBusy(500);
+#endif
 }
 
 // ── Window address (0x90) ────────────────────────────────────────────
@@ -284,7 +292,16 @@ static void uc8179WritePlane(uint8_t command, const uint8_t *buffer, uint8_t fil
 
 static void uc8179WriteImage(const uint8_t *black_plane, const uint8_t *color_plane) {
     uc8179WritePlane(0x10, black_plane, 0xFF);       // DTM1: black plane
+#if defined(EPD_PANEL_583_JD79686)
+    // R10H description: "While data transmission complete, user must send command 11H."
+    epdSendCommand(0x11);                            // DSP: data stop
+    epdWaitBusy(5000);
+#endif
     uc8179WritePlane(0x13, color_plane, COLOR_FILL_BLANK);  // DTM2: color plane
+#if defined(EPD_PANEL_583_JD79686)
+    epdSendCommand(0x11);                            // DSP
+    epdWaitBusy(5000);
+#endif
 }
 
 // ── Refresh: power on → trigger → wait → power off ──────────────────
@@ -596,6 +613,10 @@ void epdSleep() {
     epdSendData(0xF7);
 #endif
     uc8179PowerOff();
+#if defined(EPD_PANEL_583_JD79686)
+    // Manual, Display Flow Note 2: a PON must precede DSLP.
+    uc8179PowerOn();
+#endif
     epdSendCommand(0x07);
     epdSendData(0xA5);
     delay(20);
