@@ -157,7 +157,12 @@ static void uc8179InitController() {
         epdSendData(tdy[t][1]);
     }
 
-    epdSendCommand(0x00); epdSendData(0xAF);           // PSR: BWR mode + register LUT
+    // PSR 0x8F = B/W/Red + LUT FROM OTP (REG_EN=0).
+    // 0xAF forced the register LUT (REG_EN=1) and the R1.2 film waveform from the
+    // manual; on this panel the controller then hung with BUSY low and never
+    // released (5 consecutive 15-30 s timeouts). Manual Flow note 1: modules with
+    // OTP programming do not need the LUT written at all.
+    epdSendCommand(0x00); epdSendData(0x8F);           // PSR: BWR mode + OTP LUT
     static const uint8_t kPwr[5] = {0x03, 0x00, 0x3F, 0x3F, 0x28};
     epdSendCommand(0x01); for (int i = 0; i < 5; i++) epdSendData(kPwr[i]);
     static const uint8_t kBoost[3] = {0x57, 0x63, 0x31};   // tune per module
@@ -196,10 +201,9 @@ static void uc8179InitController() {
         0x00,0x04,0x3C,0x02,0x1E,0x07, 0x00,0x03,0x32,0x02,0x1E,0x04,
         0x00,0x10,0x10,0x00,0x00,0x01
     };
-    epdSendCommand(0x20); for (int i = 0; i < 42; i++) epdSendData(kLutC[i]);
-    epdSendCommand(0x22); for (int i = 0; i < 42; i++) epdSendData(kLutR[i]);
-    epdSendCommand(0x23); for (int i = 0; i < 42; i++) epdSendData(kLutW[i]);
-    epdSendCommand(0x24); for (int i = 0; i < 42; i++) epdSendData(kLutB[i]);
+    // Register LUT upload intentionally skipped: PSR REG_EN=0 takes the waveform
+    // from OTP. (Keep the tables above for reference / future REG_EN=1 builds.)
+    (void)kLutC; (void)kLutR; (void)kLutW; (void)kLutB;
 
     Serial.println("[EPD-JD79686] TDY unlock + official LUT loaded");
     uc8179_initialized = true;
