@@ -171,7 +171,7 @@ static const int COLOR_BUF_LEN = (W * H) / 4;  // 2bpp: 4 pixels per byte
 
 // ── EPD color capability ─────────────────────────────────────
 // 2 = BW only, 3 = BWR (tri-color), 4 = BWRY (quad-color)
-#if (defined(EPD_CONTROLLER_UC8179) || defined(EPD_PANEL_583_JD79686) || defined(EPD_PANEL_42_HINK_SSD1683) || defined(EPD_PANEL_42_WFT) \
+#if (defined(EPD_CONTROLLER_UC8179) || defined(EPD_PANEL_583_JD79686) || defined(EPD_PANEL_583_SSD1619) || defined(EPD_PANEL_42_HINK_SSD1683) || defined(EPD_PANEL_42_WFT) \
      || defined(EPD_PANEL_75_UC8159_BWR) || defined(EPD_PANEL_583_UC8159_BWR) \
      || defined(EPD_PANEL_75HD_SSD1677_BWR) || defined(EPD_PANEL_97_SSD_BWR) \
      || defined(EPD_PANEL_42_SSD1680_BWR)) && (EPD_BPP >= 2 || defined(EPD_COLOR_PAGED))
@@ -216,6 +216,7 @@ static const int COLOR_BUF_LEN = (W * H) / 4;  // 2bpp: 4 pixels per byte
     || defined(EPD_PANEL_583_UC8159_BW) \
     || defined(EPD_PANEL_583_UC8159_BWR) \
     || defined(EPD_PANEL_583_JD79665) \
+    || defined(EPD_PANEL_583_SSD1619) \
     || defined(EPD_PANEL_583_GDEW0583T8)
 #define EPD_INCH "5.83"
 #elif defined(EPD_PANEL_73_ACEP) \
