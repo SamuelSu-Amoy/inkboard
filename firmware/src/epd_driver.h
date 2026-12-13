@@ -62,7 +62,7 @@ void epdDisplay2bppPaged(const char *path);
 // the controller as it arrives, the colour plane waits in RAM -- half the 2bpp frame.
 // 4bpp controllers: each 2bpp row is expanded to the panel's colour indices on the way.)
 #if (defined(EPD_PANEL_398_SE0398NZ07A0) || defined(EPD_PANEL_42_HINK_SSD1683) \
-     || defined(EPD_PANEL_583_UC8179) || defined(EPD_PANEL_75_GDEY075Z08) \
+     || defined(EPD_PANEL_583_UC8179) || defined(EPD_PANEL_583_JD79686) || defined(EPD_PANEL_75_GDEY075Z08) \
      || defined(EPD_PANEL_565_UC8159) || defined(EPD_PANEL_75_UC8159_BWR) || defined(EPD_PANEL_583_UC8159_BWR) \
      || defined(EPD_PANEL_73_ACEP) || defined(EPD_PANEL_73_SPECTRA6) || defined(EPD_PANEL_42_UC8176_BWR) \
      || defined(EPD_PANEL_75_JD79665) || defined(EPD_PANEL_583_JD79665) || defined(EPD_PANEL_75HD_SSD1677_BWR) \
