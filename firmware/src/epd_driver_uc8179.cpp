@@ -116,7 +116,15 @@ static void uc8179WriteWindow(uint16_t x, uint16_t y, uint16_t w, uint16_t h) {
 static void uc8179InitController() {
     if (uc8179_initialized) return;
 
+#if defined(BOARD_PROFILE_ESP32_C3) || defined(BOARD_PROFILE_ESP32_C3_WROOM02)
+    // ESP32-C3 FSPI has no default MISO: SPI.begin(..., -1, ...) aborts with
+    // "spiAttachMISO(): SPI Does not have default pins on ESP32C3!" and the bus
+    // never initialises, so every command is dropped and BUSY never moves.
+    // Give it a real, unused pin (5 normally, 3 if the LED sits on 5).
+    SPI.begin(PIN_EPD_SCK, (PIN_LED == 3) ? 5 : 3, PIN_EPD_MOSI, PIN_EPD_CS);
+#else
     SPI.begin(PIN_EPD_SCK, -1, PIN_EPD_MOSI, PIN_EPD_CS);
+#endif
 
     epdReset();
 
