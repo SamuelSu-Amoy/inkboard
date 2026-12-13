@@ -89,6 +89,7 @@ on:
           # ─────────────────────────────────────────────────────────────
           - epd_583_jd79665_c3_promini             # ★ 首选：JD79665 四色 · 和 JD79686 同家族
           - epd_583_jd79665_idevice_s3             # JD79665 四色 · iDevice S3（N16R8）
+          - epd_583_ssd1619_bwr_c3_promini         # 5.83" 三色 BWR · SSD1619A（GDEW0583Z83）
           - epd_583_jd79686_c3_promini             # 5.83" 三色 BWR · JD79686AB 原厂序列 + LUT
           - epd_583_uc8179_bwr_c3_promini          # 5.83" 三色 BWR · UC8179 序列
           - epd_583_uc8159_bwr_c3_promini          # 5.83" 三色 BWR · UC8159（低刷新版）
